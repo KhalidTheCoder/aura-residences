@@ -1,0 +1,131 @@
+/// Aura Residences Database Schema
+/// Professional Prisma Configuration with PostgreSQL
+
+generator client {
+  provider = "prisma-client"
+  output   = "../node_modules/@generated/prisma-client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// ============================================================================
+/// ENUMS
+/// ============================================================================
+
+enum FlatStatus {
+  AVAILABLE
+  RESERVED
+  RENTED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+/// ============================================================================
+/// MODELS
+/// ============================================================================
+
+/// Building model representing a residential property
+model Building {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// Building name, e.g., "Haus 4"
+  name      String   @db.VarChar(255)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// Relations
+  floors Floor[]
+
+  @@index([name])
+  @@map("buildings")
+}
+
+/// Floor model representing a level in a building
+model Floor {
+  id    String @id @default(uuid()) @db.Uuid
+  /// Floor level number, e.g., 0, 1, 2
+  level Int
+  /// Floor label, e.g., "Ground Floor", "First Floor"
+  label String @db.VarChar(100)
+  /// Base Z coordinate for 3D representation
+  baseZ Float
+
+  /// Foreign Keys
+  buildingId String   @db.Uuid
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  /// Relations
+  flats Flat[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([buildingId, level])
+  @@index([buildingId])
+  @@map("floors")
+}
+
+/// Flat model representing an individual apartment
+model Flat {
+  id     String     @id @default(uuid()) @db.Uuid
+  /// Apartment name, e.g., "Wohnung 4.001"
+  name   String     @db.VarChar(50)
+  /// Number of rooms (e.g., 3.5)
+  rooms  Float
+  /// Living area in square meters
+  area   Float
+  /// Monthly rent price in cents (to avoid floating point issues)
+  price  Int
+  /// Current status of the apartment
+  status FlatStatus @default(AVAILABLE)
+
+  /// 3D geometry data for SVG builder: [{x, y, w, d, h}]
+  geometry Json?
+
+  /// Foreign Keys
+  floorId String @db.Uuid
+  floor   Floor  @relation(fields: [floorId], references: [id], onDelete: Cascade)
+
+  /// Relations
+  leads Lead[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([floorId])
+  @@index([status])
+  @@map("flats")
+}
+
+/// Lead model representing potential tenant inquiries
+model Lead {
+  id      String     @id @default(uuid()) @db.Uuid
+  /// Contact person name
+  name    String     @db.VarChar(255)
+  /// Contact email address
+  email   String     @db.VarChar(255)
+  /// Contact phone number (optional)
+  phone   String?    @db.VarChar(20)
+  /// Inquiry message from the prospect
+  message String?    @db.Text
+  /// Current status of the lead
+  status  LeadStatus @default(NEW)
+
+  /// Foreign Keys
+  flatId String? @db.Uuid
+  flat   Flat?   @relation(fields: [flatId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([flatId])
+  @@index([email])
+  @@index([status])
+  @@index([createdAt])
+  @@map("leads")
+}
